@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: content-post
+  namespace: india-social
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: content-post}}
+  template:
+    metadata: {labels: {app: content-post}}
+    spec:
+      terminationGracePeriodSeconds: 45
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels: {app: content-post}
+      containers:
+      - name: content-post
+        image: content-post:dev
+        ports: [{name: http, containerPort: 8083}]
+        envFrom:
+        - configMapRef: {name: platform-config}
+        - secretRef: {name: content-post-secrets}
+        resources:
+          requests: {cpu: 250m, memory: 512Mi}
+          limits: {cpu: "1", memory: 1Gi}
+        startupProbe:
+          httpGet: {path: /actuator/health/liveness, port: http}
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet: {path: /actuator/health/readiness, port: http}
+          initialDelaySeconds: 20
+        livenessProbe:
+          httpGet: {path: /actuator/health/liveness, port: http}
+          initialDelaySeconds: 35
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: ["ALL"]}
+        volumeMounts:
+        - {name: tmp, mountPath: /tmp}
+      volumes:
+      - name: tmp
+        emptyDir: {sizeLimit: 64Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: content-post
+  namespace: india-social
+  annotations:
+    alb.ingress.kubernetes.io/healthcheck-path: /actuator/health/readiness
+spec:
+  selector: {app: content-post}
+  ports: [{name: http, port: 8083, targetPort: http}]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: content-post
+  namespace: india-social
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: content-post}
+  minReplicas: 2
+  maxReplicas: 20
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target: {type: Utilization, averageUtilization: 70}

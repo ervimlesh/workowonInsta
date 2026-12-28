@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://india.social/schemas/story-events.schema.json",
+  "title": "Story lifecycle event",
+  "type": "object",
+  "required": ["eventId", "eventType", "storyId", "ownerId", "occurredAt"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "eventType": {
+      "type": "string",
+      "enum": ["StoryPublished", "StoryViewed", "StoryExpired", "StoryDeleted"]
+    },
+    "storyId": { "type": "string", "format": "uuid" },
+    "ownerId": { "type": "string", "format": "uuid" },
+    "viewerId": { "type": "string", "format": "uuid" },
+    "occurredAt": { "type": "string", "format": "date-time" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "eventType": { "const": "StoryViewed" } } },
+      "then": { "required": ["viewerId"] }
+    }
+  ],
+  "additionalProperties": false
+}

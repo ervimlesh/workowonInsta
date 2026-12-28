@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reels-short-video
+  namespace: india-social
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: reels-short-video}}
+  template:
+    metadata: {labels: {app: reels-short-video}}
+    spec:
+      terminationGracePeriodSeconds: 60
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels: {app: reels-short-video}
+      containers:
+      - name: reels-short-video
+        image: reels-short-video:dev
+        ports: [{name: http, containerPort: 8097}]
+        envFrom:
+        - configMapRef: {name: platform-config}
+        - secretRef: {name: reels-short-video-secrets}
+        resources:
+          requests: {cpu: 250m, memory: 512Mi}
+          limits: {cpu: "1", memory: 1Gi}
+        startupProbe:
+          httpGet: {path: /actuator/health/liveness, port: http}
+          periodSeconds: 5
+          failureThreshold: 30
+        readinessProbe:
+          httpGet: {path: /actuator/health/readiness, port: http}
+          initialDelaySeconds: 20
+        livenessProbe:
+          httpGet: {path: /actuator/health/liveness, port: http}
+          initialDelaySeconds: 35
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: ["ALL"]}
+        volumeMounts:
+        - {name: tmp, mountPath: /tmp}
+      volumes:
+      - name: tmp
+        emptyDir:
+          sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: reels-short-video
+  namespace: india-social
+  annotations:
+    alb.ingress.kubernetes.io/healthcheck-path: /actuator/health/readiness
+spec:
+  selector: {app: reels-short-video}
+  ports: [{name: http, port: 8097, targetPort: http}]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: reels-short-video
+  namespace: india-social
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: reels-short-video}
+  minReplicas: 2
+  maxReplicas: 20
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target: {type: Utilization, averageUtilization: 70}

@@ -1,0 +1,70 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: india-social-prod
+resources:
+  - ../../base
+  - ../../services
+  - ../../infra/secrets/prod/external-secrets.yaml
+replicas:
+  - {name: api-gateway, count: 3}
+  - {name: comment, count: 3}
+  - {name: community-local-hub, count: 3}
+  - {name: content-post, count: 3}
+  - {name: direct-messaging, count: 3}
+  - {name: feed-ranking, count: 3}
+  - {name: feed-timeline, count: 3}
+  - {name: hashtag-topic, count: 3}
+  - {name: identity-profile, count: 3}
+  - {name: like-reaction, count: 3}
+  - {name: media-processing, count: 3}
+  - {name: media-upload, count: 3}
+  - {name: notification, count: 3}
+  - {name: realtime-gateway, count: 3}
+  - {name: reels-short-video, count: 3}
+  - {name: search-discovery, count: 3}
+  - {name: share-save, count: 3}
+  - {name: social-graph, count: 3}
+  - {name: stories, count: 3}
+  - {name: trust-safety, count: 3}
+  - {name: web, count: 3}
+patches:
+  - target:
+      group: autoscaling
+      version: v2
+      kind: HorizontalPodAutoscaler
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 3
+      - op: replace
+        path: /spec/maxReplicas
+        value: 100
+  - target:
+      group: networking.k8s.io
+      version: v1
+      kind: Ingress
+      name: social-ingress
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: REPLACE_WITH_PROD_DOMAIN
+      - op: add
+        path: /metadata/annotations/alb.ingress.kubernetes.io~1group.name
+        value: india-social-prod
+      - op: add
+        path: /metadata/annotations/alb.ingress.kubernetes.io~1load-balancer-attributes
+        value: deletion_protection.enabled=true,routing.http2.enabled=true,idle_timeout.timeout_seconds=120
+      - op: add
+        path: /metadata/annotations/external-dns.kubernetes.io~1hostname
+        value: REPLACE_WITH_PROD_DOMAIN
+  - target:
+      version: v1
+      kind: ConfigMap
+      name: platform-config
+    patch: |-
+      - op: replace
+        path: /data/WEB_ORIGIN
+        value: https://REPLACE_WITH_PROD_DOMAIN
+      - op: replace
+        path: /data/PUBLIC_BASE_URL
+        value: https://REPLACE_WITH_PROD_DOMAIN

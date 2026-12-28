@@ -1,0 +1,72 @@
+openapi: 3.1.0
+info:
+  title: Media Processing Service
+  version: 1.0.0
+servers:
+  - url: http://localhost:8085
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/media-processing/jobs/{jobId}:
+    get:
+      summary: Get internal processing job status
+      operationId: getProcessingJob
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Processing state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessingJob'
+        '404': { description: Processing job not found }
+        '401': { description: Authentication required }
+        '403': { description: Administrator role required }
+  /internal/v1/media-processing/{mediaId}/retry:
+    post:
+      summary: Replay a failed processing job
+      operationId: retryMediaProcessing
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '202':
+          description: Failed job returned to the queue
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobId, status]
+                properties:
+                  jobId: { type: string, format: uuid }
+                  status: { type: string, const: QUEUED }
+        '404': { description: Processing job not found }
+        '409': { description: Job is not currently failed }
+        '401': { description: Authentication required }
+        '403': { description: Administrator role required }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ProcessingJob:
+      type: object
+      required: [jobId, mediaId, jobType, status, attemptCount, nextAttemptAt]
+      properties:
+        jobId: { type: string, format: uuid }
+        mediaId: { type: string, format: uuid }
+        jobType: { type: string, enum: [IMAGE, VIDEO] }
+        status: { type: string, enum: [QUEUED, PROCESSING, RETRY_WAIT, COMPLETED, FAILED] }
+        attemptCount: { type: integer }
+        nextAttemptAt: { type: string, format: date-time }
+        startedAt: { type: [string, 'null'], format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+        errorCode: { type: [string, 'null'] }

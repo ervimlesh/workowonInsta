@@ -1,0 +1,86 @@
+openapi: 3.1.0
+info:
+  title: Feed Timeline Service
+  version: 1.0.0
+servers:
+  - url: http://localhost:8086
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/feed/home:
+    get:
+      summary: Get a ranked, hydrated home feed page
+      operationId: getHomeFeed
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string, maxLength: 512 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+      responses:
+        '200':
+          description: A page of visible, hydrated posts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeedPage' }
+        '400': { description: Invalid or expired cursor or page size }
+        '401': { description: Authentication required }
+        '502': { description: Content, identity or ranking dependency unavailable }
+  /internal/v1/feed/rebuild/{userId}:
+    post:
+      summary: Rebuild a user's materialized feed
+      operationId: rebuildUserFeed
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '202': { description: Feed projection rebuilt }
+        '401': { description: Authentication required }
+        '403': { description: Administrator role required }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    FeedPage:
+      type: object
+      required: [items, hasMore]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/FeedItem' }
+        nextCursor: { type: [string, 'null'], maxLength: 512 }
+        hasMore: { type: boolean }
+    FeedItem:
+      type: object
+      required: [postId, authorId, caption, media, hashtags, score, explanation]
+      properties:
+        postId: { type: string, format: uuid }
+        authorId: { type: string }
+        displayName: { type: [string, 'null'] }
+        handle: { type: [string, 'null'] }
+        caption: { type: string }
+        postType: { type: string }
+        visibility: { type: string }
+        media:
+          type: array
+          items:
+            type: object
+            required: [mediaId, sortOrder]
+            properties:
+              mediaId: { type: string, format: uuid }
+              sortOrder: { type: integer }
+              altText: { type: [string, 'null'] }
+        hashtags:
+          type: array
+          items: { type: string }
+        publishedAt: { type: [string, 'null'], format: date-time }
+        score: { type: number }
+        explanation: { type: string }

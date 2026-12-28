@@ -1,0 +1,112 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app.kubernetes.io/name: search-discovery
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: search-discovery
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: search-discovery
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8092
+              protocol: TCP
+          env:
+            - name: SERVER_PORT
+              value: "8092"
+            - name: OPENSEARCH_URL
+              value: {{ .Values.opensearch.url | quote }}
+            - name: OPENSEARCH_INDEX_VERSION
+              value: {{ .Values.opensearch.indexVersion | quote }}
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: {{ .Values.kafka.bootstrapServers | quote }}
+            - name: KAFKA_CONSUMER_GROUP
+              value: {{ .Values.kafka.consumerGroup | quote }}
+            - name: SEARCH_INDEX_TOPICS
+              value: {{ .Values.kafka.topics | quote }}
+            - name: JWT_ISSUER
+              value: {{ .Values.jwt.issuer | quote }}
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.jwt.secretName }}
+                  key: {{ .Values.jwt.secretKey }}
+            - name: IDENTITY_PROFILE_URL
+              value: {{ .Values.services.identityProfileUrl | quote }}
+            - name: CONTENT_SERVICE_URL
+              value: {{ .Values.services.contentUrl | quote }}
+            - name: SOCIAL_GRAPH_URL
+              value: {{ .Values.services.socialGraphUrl | quote }}
+            - name: SEARCH_MAX_PAGE_SIZE
+              value: {{ .Values.search.maxPageSize | quote }}
+            - name: SEARCH_MAX_QUERY_LENGTH
+              value: {{ .Values.search.maxQueryLength | quote }}
+            - name: WEB_ORIGIN
+              value: {{ .Values.webOrigin | quote }}
+            {{- if .Values.opensearch.auth.enabled }}
+            - name: OPENSEARCH_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.opensearch.auth.secretName }}
+                  key: {{ .Values.opensearch.auth.usernameKey }}
+            - name: OPENSEARCH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.opensearch.auth.secretName }}
+                  key: {{ .Values.opensearch.auth.passwordKey }}
+            {{- end }}
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

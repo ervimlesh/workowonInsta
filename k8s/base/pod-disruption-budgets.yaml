@@ -1,0 +1,104 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: api-gateway, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: api-gateway } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: comment, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: comment } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: community-local-hub, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: community-local-hub } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: content-post, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: content-post } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: direct-messaging, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: direct-messaging } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: feed-ranking, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: feed-ranking } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: feed-timeline, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: feed-timeline } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: hashtag-topic, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: hashtag-topic } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: identity-profile, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: identity-profile } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: like-reaction, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: like-reaction } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: media-processing, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: media-processing } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: media-upload, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: media-upload } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: notification, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: notification } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: realtime-gateway, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: realtime-gateway } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: reels-short-video, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: reels-short-video } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: search-discovery, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: search-discovery } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: share-save, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: share-save } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: social-graph, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: social-graph } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: stories, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: stories } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: trust-safety, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: trust-safety } } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: web, namespace: india-social }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: web } } }

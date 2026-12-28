@@ -1,0 +1,20 @@
+aws_region        = "ap-south-1"
+kubernetes_version = "1.35"
+github_repository = "YOUR_GITHUB_OWNER/india-first-social-platform"
+cluster_name      = "india-social-platform"
+ecr_repository_prefix = "india-social"
+
+# Replace these with a public Route 53 hosted zone you control.
+domain_name    = "example.in"
+route53_zone_id = "Z00000000000000000000"
+
+# Set to your corporate/VPN and runner egress ranges where possible.
+# GitHub-hosted runners use changing IP ranges. For a tighter API allowlist,
+# use a self-hosted runner with a stable egress IP and replace this range.
+cluster_api_cidrs = ["0.0.0.0/0"]
+
+# Use at least three AZs in production. Disabling saves NAT Gateway cost for dev.
+high_availability_nat_gateway = true
+node_min_size = 3
+node_desired_size = 6
+node_max_size = 60

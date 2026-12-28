@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://india-first-social.in/schemas/share-save-event.schema.json",
+  "title": "Share and save engagement event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "aggregateId", "eventType", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "aggregateId": { "type": "string", "format": "uuid" },
+    "eventType": {
+      "type": "string",
+      "enum": [
+        "PostSaved",
+        "PostUnsaved",
+        "CollectionItemAdded",
+        "CollectionItemRemoved",
+        "CollectionItemMoved",
+        "CollectionCreated",
+        "CollectionRenamed",
+        "CollectionDeleted",
+        "PostShared",
+        "ShareLinkCreated",
+        "ShareLinkRevoked"
+      ]
+    },
+    "payload": { "type": "object" }
+  }
+}

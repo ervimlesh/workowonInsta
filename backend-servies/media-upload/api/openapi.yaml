@@ -1,0 +1,168 @@
+openapi: 3.1.0
+info:
+  title: Media Upload Service
+  version: 1.0.0
+servers:
+  - url: http://localhost:8084
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/media/uploads:
+    post:
+      summary: Create an S3 upload session and presigned URL
+      operationId: initiateMediaUpload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUploadRequest'
+      responses:
+        '201':
+          description: Upload session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadSession'
+        '400': { description: Invalid upload metadata }
+        '413': { description: Upload exceeds the configured size limit }
+        '415': { description: Unsupported media type }
+  /api/v1/media/uploads/{uploadId}/parts/{partNumber}:
+    post:
+      summary: Create a short-lived URL for one multipart upload part
+      operationId: presignMediaUploadPart
+      parameters:
+        - $ref: '#/components/parameters/uploadId'
+        - name: partNumber
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 10000 }
+      responses:
+        '200':
+          description: Presigned part URL
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [partNumber, uploadUrl, expiresAt]
+                properties:
+                  partNumber: { type: integer }
+                  uploadMethod: { type: string, const: PUT }
+                  contentLength: { type: integer, format: int64 }
+                  uploadUrl: { type: string, format: uri }
+                  expiresAt: { type: string, format: date-time }
+        '404': { description: Session not found or not owned by caller }
+        '409': { description: Session is not active }
+  /api/v1/media/uploads/{uploadId}/complete:
+    post:
+      summary: Verify and complete the S3 upload
+      operationId: completeMediaUpload
+      parameters:
+        - $ref: '#/components/parameters/uploadId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [parts]
+              properties:
+                parts:
+                  type: array
+                  items:
+                    type: object
+                    required: [partNumber, eTag]
+                    properties:
+                      partNumber: { type: integer, minimum: 1, maximum: 10000 }
+                      eTag: { type: string }
+      responses:
+        '200':
+          description: Uploaded object verified and awaiting malware scan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaStatus'
+        '409': { description: Object is not yet available or session is not active }
+        '422': { description: Object metadata, file signature, or checksum failed verification }
+  /api/v1/media/{mediaId}/status:
+    get:
+      summary: Get upload and malware scan state
+      operationId: getMediaUploadStatus
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Media state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaStatus'
+        '404': { description: Media not found or not owned by caller }
+  /api/v1/media/uploads/{uploadId}:
+    delete:
+      summary: Abort an active upload session
+      operationId: abortMediaUpload
+      parameters:
+        - $ref: '#/components/parameters/uploadId'
+      responses:
+        '204': { description: Upload aborted }
+        '404': { description: Session not found or not owned by caller }
+        '409': { description: Session is not active }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    uploadId:
+      name: uploadId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    CreateUploadRequest:
+      type: object
+      required: [mimeType, expectedSize, checksumSha256]
+      properties:
+        mimeType: { type: string, maxLength: 150 }
+        expectedSize: { type: integer, format: int64, minimum: 1 }
+        checksumSha256: { type: string, pattern: '^[a-fA-F0-9]{64}$' }
+        uploadMode:
+          type: string
+          enum: [AUTO, SIMPLE, MULTIPART]
+          default: AUTO
+    UploadSession:
+      type: object
+      required: [uploadId, mediaId, uploadMode, status, uploadMethod, expectedSize, requiredContentType, requiredChecksumSha256, requiredChecksumHeader, expiresAt]
+      properties:
+        uploadId: { type: string, format: uuid }
+        mediaId: { type: string, format: uuid }
+        uploadMode: { type: string, enum: [SIMPLE, MULTIPART] }
+        status: { type: string, enum: [INITIATED] }
+        uploadMethod: { type: string, const: PUT }
+        uploadUrl: { type: [string, 'null'], format: uri }
+        partUrlTemplate: { type: [string, 'null'] }
+        partSizeBytes: { type: integer }
+        expectedSize: { type: integer, format: int64 }
+        requiredContentType: { type: string }
+        requiredChecksumSha256: { type: string, description: SHA-256 digest in hexadecimal form }
+        requiredChecksumHeader:
+          type: [string, 'null']
+          description: Base64 value for x-amz-checksum-sha256 on a simple PUT; null for multipart
+        expiresAt: { type: string, format: date-time }
+    MediaStatus:
+      type: object
+      required: [mediaId, status, scanStatus, lifecycleStatus, mimeType, sizeBytes, createdAt]
+      properties:
+        mediaId: { type: string, format: uuid }
+        status: { type: string }
+        scanStatus: { type: string }
+        lifecycleStatus: { type: string }
+        mimeType: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        checksumSha256: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }

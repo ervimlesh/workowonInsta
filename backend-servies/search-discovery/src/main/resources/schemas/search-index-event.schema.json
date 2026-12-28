@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://india.social/schemas/search-index-event.schema.json",
+  "title": "Search index event",
+  "description": "Event envelope consumed by Search & Discovery. Each event payload is a source-service projection input; OpenSearch is not authoritative.",
+  "type": "object",
+  "required": ["eventType", "payload"],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "eventType": {
+      "type": "string",
+      "enum": [
+        "ProfileUpdated",
+        "PrivacyChanged",
+        "PostPublished",
+        "PostUpdated",
+        "PostDeleted",
+        "PostRejected",
+        "PostRemoved",
+        "UserBlocked",
+        "UserUnblocked",
+        "HashtagResolved",
+        "TopicUpdated",
+        "CommunityUpdated",
+        "CommunityDeleted"
+      ]
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "payload": {
+      "oneOf": [
+        {
+          "title": "Profile projection",
+          "type": "object",
+          "required": ["userId"],
+          "properties": {
+            "userId": { "type": "string" },
+            "handle": { "type": "string" },
+            "username": { "type": "string" },
+            "displayName": { "type": "string" },
+            "bio": { "type": "string" },
+            "visibility": { "type": "string" },
+            "isPublic": { "type": "boolean" },
+            "searchable": { "type": "boolean" },
+            "privateAccount": { "type": "boolean" },
+            "coarseLocalityOptIn": { "type": "boolean" },
+            "localityCode": { "type": "string" },
+            "language": { "type": "string" },
+            "followerCount": { "type": "integer", "minimum": 0 }
+          },
+          "additionalProperties": true
+        },
+        {
+          "title": "Post projection",
+          "type": "object",
+          "required": ["postId"],
+          "properties": {
+            "postId": { "type": "string" },
+            "authorId": { "type": "string" },
+            "caption": { "type": "string" },
+            "status": { "type": "string" },
+            "visibility": { "type": "string" },
+            "safetyState": { "type": "string" },
+            "moderationStatus": { "type": "string" },
+            "publishedAt": { "type": "string", "format": "date-time" },
+            "hashtags": {
+              "type": "array",
+              "items": { "type": "string" },
+              "maxItems": 100
+            },
+            "language": { "type": "string" }
+          },
+          "additionalProperties": true
+        },
+        {
+          "title": "Social relationship event",
+          "type": "object",
+          "required": ["blockerId", "blockedId"],
+          "properties": {
+            "blockerId": { "type": "string" },
+            "blockedId": { "type": "string" }
+          },
+          "additionalProperties": true
+        },
+        {
+          "title": "Topic projection",
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "topicId": { "type": "string" },
+            "id": { "type": "string" },
+            "hashtag": { "type": "string" },
+            "name": { "type": "string" },
+            "topicKey": { "type": "string" },
+            "language": { "type": "string" },
+            "regionCode": { "type": "string" }
+          },
+          "additionalProperties": true
+        },
+        {
+          "title": "Community projection",
+          "type": "object",
+          "required": ["communityId"],
+          "properties": {
+            "communityId": { "type": "string" },
+            "id": { "type": "string" },
+            "name": { "type": "string" },
+            "description": { "type": "string" },
+            "visibility": { "type": "string" },
+            "public": { "type": "boolean" },
+            "language": { "type": "string" }
+          },
+          "additionalProperties": true
+        }
+      ]
+    }
+  },
+  "additionalProperties": true
+}

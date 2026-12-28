@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: media-processing
+  namespace: india-social
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: media-processing}}
+  template:
+    metadata: {labels: {app: media-processing}}
+    spec:
+      terminationGracePeriodSeconds: 60
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels: {app: media-processing}
+      containers:
+      - name: media-processing
+        image: media-processing:dev
+        ports: [{name: http, containerPort: 8085}]
+        envFrom:
+        - configMapRef: {name: platform-config}
+        - secretRef: {name: media-processing-secrets}
+        resources:
+          requests: {cpu: 500m, memory: 1Gi, ephemeral-storage: 2Gi}
+          limits: {cpu: "2", memory: 4Gi, ephemeral-storage: 20Gi}
+        volumeMounts:
+        - {name: processing-temp, mountPath: /tmp/media-processing}
+        - {name: processing-temp, mountPath: /tmp}
+        startupProbe:
+          httpGet: {path: /actuator/health/liveness, port: http}
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet: {path: /actuator/health/readiness, port: http}
+          initialDelaySeconds: 20
+        livenessProbe:
+          httpGet: {path: /actuator/health/liveness, port: http}
+          initialDelaySeconds: 35
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: ["ALL"]}
+      volumes:
+      - name: processing-temp
+        emptyDir:
+          sizeLimit: 20Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: media-processing
+  namespace: india-social
+  annotations:
+    alb.ingress.kubernetes.io/healthcheck-path: /actuator/health/readiness
+spec:
+  selector: {app: media-processing}
+  ports: [{name: http, port: 8085, targetPort: http}]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: media-processing
+  namespace: india-social
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: media-processing}
+  minReplicas: 2
+  maxReplicas: 20
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target: {type: Utilization, averageUtilization: 70}

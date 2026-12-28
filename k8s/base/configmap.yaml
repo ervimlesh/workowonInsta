@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: platform-config, namespace: india-social}
+data:
+  SPRING_PROFILES_ACTIVE: kubernetes
+  KAFKA_BOOTSTRAP_SERVERS: kafka-bootstrap.kafka.svc.cluster.local:9092
+  REDIS_HOST: redis-master.redis.svc.cluster.local
+  REDIS_PORT: "6379"
+  WEB_ORIGIN: https://social.example.in
+  IDENTITY_PROFILE_URL: http://identity-profile:8081
+  SOCIAL_GRAPH_URL: http://social-graph:8082
+  CONTENT_SERVICE_URL: http://content-post:8083
+  CONTENT_URL: http://content-post:8083
+  CONTENT_POST_URL: http://content-post:8083
+  MEDIA_UPLOAD_URL: http://media-upload:8084
+  MEDIA_PROCESSING_URL: http://media-processing:8085
+  TRUST_SAFETY_URL: http://trust-safety:8099
+  COMMENT_URL: http://comment:8089
+  LIKE_REACTION_URL: http://like-reaction:8088
+  SHARE_SAVE_URL: http://share-save:8090
+  FEED_TIMELINE_URL: http://feed-timeline:8086
+  FEED_RANKING_URL: http://feed-ranking:8087
+  SEARCH_DISCOVERY_URL: http://search-discovery:8092
+  NOTIFICATION_URL: http://notification:8093
+  REALTIME_GATEWAY_URL: http://realtime-gateway:8094
+  DIRECT_MESSAGING_URL: http://direct-messaging:8095
+  STORIES_URL: http://stories:8096
+  SHORT_VIDEO_URL: http://reels-short-video:8097
+  COMMUNITY_LOCAL_HUB_URL: http://community-local-hub:8098
+  HASHTAG_TOPIC_URL: http://hashtag-topic:8091
+  OPENSEARCH_URL: http://opensearch-client.search.svc.cluster.local:9200
+  PUBLIC_BASE_URL: https://social.example.in

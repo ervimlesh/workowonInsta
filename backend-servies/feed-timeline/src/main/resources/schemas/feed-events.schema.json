@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Feed timeline event",
+  "oneOf": [
+    { "$ref": "#/$defs/postPublished" },
+    { "$ref": "#/$defs/postDeleted" },
+    { "$ref": "#/$defs/followCreated" },
+    { "$ref": "#/$defs/followRemoved" },
+    { "$ref": "#/$defs/userBlocked" },
+    { "$ref": "#/$defs/privacyChanged" },
+    { "$ref": "#/$defs/feedImpression" }
+  ],
+  "$defs": {
+    "envelope": {
+      "type": "object",
+      "required": ["eventId", "aggregateId", "eventType", "payload"],
+      "properties": {
+        "eventId": { "type": "string", "format": "uuid" },
+        "aggregateId": { "type": "string" },
+        "eventType": { "type": "string" },
+        "payload": { "type": "object" }
+      }
+    },
+    "postPublished": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "properties": {
+            "eventType": { "const": "PostPublished" },
+            "payload": {
+              "type": "object",
+              "required": ["id", "authorId", "publishedAt"],
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "authorId": { "type": "string" },
+                "publishedAt": { "type": "string", "format": "date-time" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "postDeleted": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "properties": {
+            "eventType": { "const": "PostDeleted" },
+            "payload": {
+              "type": "object",
+              "required": ["postId", "authorId"],
+              "properties": {
+                "postId": { "type": "string", "format": "uuid" },
+                "authorId": { "type": "string" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "followCreated": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "properties": {
+            "eventType": { "const": "FollowCreated" },
+            "payload": {
+              "type": "object",
+              "required": ["followerId", "followeeId"],
+              "properties": {
+                "followerId": { "type": "string" },
+                "followeeId": { "type": "string" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "followRemoved": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "properties": {
+            "eventType": { "const": "FollowRemoved" },
+            "payload": {
+              "type": "object",
+              "required": ["followerId", "followeeId"],
+              "properties": {
+                "followerId": { "type": "string" },
+                "followeeId": { "type": "string" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "userBlocked": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "properties": {
+            "eventType": { "const": "UserBlocked" },
+            "payload": {
+              "type": "object",
+              "required": ["blockerId", "blockedId"],
+              "properties": {
+                "blockerId": { "type": "string" },
+                "blockedId": { "type": "string" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "privacyChanged": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "properties": {
+            "eventType": { "const": "PrivacyChanged" },
+            "payload": {
+              "type": "object",
+              "required": ["userId", "privateAccount"],
+              "properties": {
+                "userId": { "type": "string" },
+                "privateAccount": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "feedImpression": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "properties": {
+            "eventType": { "const": "FeedImpression" },
+            "payload": {
+              "type": "object",
+              "required": ["userId", "postIds", "observedAt"],
+              "properties": {
+                "userId": { "type": "string", "format": "uuid" },
+                "postIds": {
+                  "type": "array",
+                  "items": { "type": "string", "format": "uuid" }
+                },
+                "observedAt": { "type": "string", "format": "date-time" }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.india-social.local/engagement/reaction-event.schema.json",
+  "title": "Reaction engagement event",
+  "type": "object",
+  "required": ["eventId", "aggregateId", "eventType", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "aggregateId": { "type": "string", "format": "uuid" },
+    "eventType": {
+      "type": "string",
+      "enum": ["ReactionCreated", "ReactionUpdated", "ReactionRemoved"]
+    },
+    "payload": {
+      "type": "object",
+      "required": ["userId", "postId", "reactionType", "previousReactionType", "eventAt"],
+      "properties": {
+        "userId": { "type": "string", "minLength": 1 },
+        "postId": { "type": "string", "format": "uuid" },
+        "reactionType": { "type": "string" },
+        "previousReactionType": { "type": "string" },
+        "eventAt": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,118 @@
+openapi: 3.1.0
+info:
+  title: Feed Ranking Service
+  version: 1.0.0
+servers:
+  - url: http://localhost:8087
+security:
+  - bearerAuth: []
+paths:
+  /internal/v1/ranking/score:
+    post:
+      summary: Score and explain a bounded candidate set
+      operationId: scoreCandidates
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScoreRequest' }
+      responses:
+        '200':
+          description: Safe candidates ordered by score
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScoreResponse' }
+        '400': { description: Candidate input is invalid }
+        '401': { description: Authentication required }
+        '403': { description: User may only score their own candidates }
+  /api/v1/recommendations/creators:
+    get:
+      summary: Discover recommended creators
+      operationId: recommendCreators
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: Eligible creator recommendations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [creators]
+                properties:
+                  creators:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, score, explanation]
+                      properties:
+                        id: { type: string }
+                        displayName: { type: [string, 'null'] }
+                        handle: { type: [string, 'null'] }
+                        score: { type: number }
+                        explanation: { type: string }
+        '401': { description: Authentication required }
+        '502': { description: Identity or Social Graph dependency unavailable }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ScoreRequest:
+      type: object
+      required: [userId, candidates]
+      properties:
+        userId: { type: string, minLength: 1, maxLength: 64 }
+        candidates:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            required:
+              [postId, authorId, publishedAt, relationshipScore, languageMatch, topicMatch,
+               localityMatch, qualityScore, engagementRate, safetyEligible, riskScore]
+            properties:
+              postId: { type: string, format: uuid }
+              authorId: { type: string, maxLength: 64 }
+              publishedAt: { type: string, format: date-time }
+              relationshipScore: { type: number, minimum: 0, maximum: 1 }
+              languageMatch: { type: number, minimum: 0, maximum: 1 }
+              topicMatch: { type: number, minimum: 0, maximum: 1 }
+              localityMatch: { type: number, minimum: 0, maximum: 1 }
+              qualityScore: { type: number, minimum: 0, maximum: 1 }
+              engagementRate: { type: number, minimum: 0, maximum: 1 }
+              safetyEligible: { type: boolean }
+              riskScore: { type: number, minimum: 0, maximum: 1 }
+              featureTimestamp: { type: [string, 'null'], format: date-time }
+              languageCode: { type: [string, 'null'], maxLength: 32 }
+              topicCodes:
+                type: array
+                maxItems: 30
+                items: { type: string, maxLength: 64 }
+              localityCode: { type: [string, 'null'], maxLength: 16 }
+    ScoreResponse:
+      type: object
+      required: [candidates]
+      properties:
+        candidates:
+          type: array
+          items:
+            type: object
+            required: [postId, score, explanation, featuresFresh, policyName, policyVersion]
+            properties:
+              postId: { type: string, format: uuid }
+              score: { type: number }
+              explanation:
+                type: object
+                additionalProperties: { type: number }
+              featuresFresh: { type: boolean }
+              policyName: { type: string }
+              policyVersion: { type: integer }
+              experimentKey: { type: [string, 'null'] }
+              variantKey: { type: [string, 'null'] }

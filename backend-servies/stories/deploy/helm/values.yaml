@@ -1,0 +1,30 @@
+replicaCount: 2
+image:
+  repository: india-social/stories
+  tag: latest
+  pullPolicy: IfNotPresent
+service:
+  type: ClusterIP
+  port: 8096
+database:
+  url: jdbc:mysql://mysql:3306/stories?serverTimezone=UTC
+  secretName: stories-secrets
+jwt:
+  secretName: stories-secrets
+  issuer: india-social
+kafka:
+  bootstrapServers: kafka:9092
+  topic: story-events
+mediaUploadUrl: http://media-upload:8094
+socialGraphUrl: http://social-graph:8092
+storyTtl: PT24H
+tombstoneRetention: P30D
+purgeRetention: P90D
+cleanupInterval: "60000"
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: search-discovery
+description: Safety-filtered OpenSearch search and discovery service
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

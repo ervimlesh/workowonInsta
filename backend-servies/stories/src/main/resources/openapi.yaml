@@ -1,0 +1,135 @@
+openapi: 3.0.3
+info:
+  title: Stories / Ephemeral Content Service
+  version: 1.0.0
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/stories:
+    post:
+      summary: Create a story after verifying all media references are ready
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateStory'
+      responses:
+        '201': { description: Story created }
+        '422': { description: Media is not ready, clean, and published }
+  /api/v1/stories/{storyId}:
+    get:
+      summary: Get an active story visible to the caller
+      parameters:
+        - $ref: '#/components/parameters/storyId'
+      responses:
+        '200': { description: Story returned }
+        '404': { description: Story is missing or not visible }
+        '410': { description: Story expired or deleted }
+    delete:
+      summary: Soft-delete a story owned by the caller
+      parameters:
+        - $ref: '#/components/parameters/storyId'
+      responses:
+        '204': { description: Deleted }
+        '403': { description: Not the owner }
+  /api/v1/stories/users/{ownerId}:
+    get:
+      summary: List active stories of an owner that are visible to the caller
+      parameters:
+        - name: ownerId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Visible stories }
+  /api/v1/stories/feed:
+    get:
+      summary: List visible stories for up to 100 owner IDs
+      parameters:
+        - name: owners
+          in: query
+          required: true
+          schema:
+            type: array
+            maxItems: 100
+            items: { type: string, format: uuid }
+          style: form
+          explode: true
+      responses:
+        '200': { description: Visible stories }
+  /api/v1/stories/{storyId}/views:
+    post:
+      summary: Idempotently record a visible story view
+      parameters:
+        - $ref: '#/components/parameters/storyId'
+      responses:
+        '204': { description: View recorded or already existed }
+  /api/v1/stories/{storyId}/viewers:
+    get:
+      summary: List viewers; owner only
+      parameters:
+        - $ref: '#/components/parameters/storyId'
+      responses:
+        '200': { description: Viewer list }
+        '403': { description: Not the owner }
+  /api/v1/stories/me/close-friends:
+    get:
+      summary: Get caller's close-friends roster
+      responses:
+        '200': { description: UUID list }
+    put:
+      summary: Replace caller's close-friends roster
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [memberIds]
+              properties:
+                memberIds:
+                  type: array
+                  maxItems: 500
+                  uniqueItems: true
+                  items: { type: string, format: uuid }
+      responses:
+        '204': { description: Roster replaced }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    storyId:
+      name: storyId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    CreateStory:
+      type: object
+      required: [audiencePolicy, items]
+      properties:
+        audiencePolicy:
+          type: string
+          enum: [PUBLIC, FOLLOWERS, CLOSE_FRIENDS, CUSTOM]
+        audienceUserIds:
+          type: array
+          maxItems: 500
+          uniqueItems: true
+          items: { type: string, format: uuid }
+          description: Required for CUSTOM; not permitted for other policies.
+        items:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: object
+            required: [mediaId]
+            properties:
+              mediaId: { type: string, format: uuid }
+              caption: { type: string, maxLength: 500 }

@@ -1,0 +1,233 @@
+openapi: 3.1.0
+info:
+  title: Comment Service
+  version: 1.0.0
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/posts/{postId}/comments:
+    post:
+      summary: Create a comment or reply
+      parameters:
+        - $ref: "#/components/parameters/PostId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateComment"
+      responses:
+        "201":
+          description: Comment created or queued for moderation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Post policy, block, or moderation rejected the operation
+    get:
+      summary: List a cursor-paginated comment thread
+      parameters:
+        - $ref: "#/components/parameters/PostId"
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 512
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+      responses:
+        "200":
+          description: Comment page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/comments/{commentId}:
+    patch:
+      summary: Edit the caller's comment
+      parameters:
+        - $ref: "#/components/parameters/CommentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditComment"
+      responses:
+        "200":
+          description: Edited comment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+        "404":
+          description: Comment not found or not owned by caller
+    delete:
+      summary: Delete the caller's comment
+      parameters:
+        - $ref: "#/components/parameters/CommentId"
+      responses:
+        "204":
+          description: Comment deleted
+        "404":
+          description: Comment not found or not owned by caller
+  /api/v1/comments/{commentId}/reports:
+    post:
+      summary: Report a comment
+      parameters:
+        - $ref: "#/components/parameters/CommentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportComment"
+      responses:
+        "201":
+          description: Report created
+        "200":
+          description: Caller already reported this comment
+        "404":
+          description: Comment not found
+  /internal/v1/comments/{commentId}/moderation:
+    post:
+      summary: Set moderation state (admin only)
+      parameters:
+        - $ref: "#/components/parameters/CommentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModerateComment"
+      responses:
+        "200":
+          description: Moderation state applied
+        "403":
+          description: Admin role required
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    PostId:
+      name: postId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CommentId:
+      name: commentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    BadRequest:
+      description: Invalid request
+    Unauthorized:
+      description: Missing or invalid bearer token
+  schemas:
+    CreateComment:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        parentCommentId:
+          type: [string, "null"]
+          format: uuid
+    EditComment:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 5000
+    ReportComment:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 40
+        details:
+          type: string
+          maxLength: 1000
+    ModerateComment:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [VISIBLE, HIDDEN, REMOVED]
+        reason:
+          type: string
+          maxLength: 500
+    Comment:
+      type: object
+      required: [id, postId, authorId, body, status, replyCount, createdAt, updatedAt, mentions]
+      properties:
+        id:
+          type: string
+          format: uuid
+        postId:
+          type: string
+          format: uuid
+        authorId:
+          type: string
+        parentCommentId:
+          type: [string, "null"]
+          format: uuid
+        body:
+          type: string
+        status:
+          type: string
+        replyCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        mentions:
+          type: array
+          items:
+            type: string
+    CommentPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Comment"
+        nextCursor:
+          type: [string, "null"]

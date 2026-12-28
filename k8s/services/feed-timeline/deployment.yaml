@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: feed-timeline
+  namespace: india-social
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: feed-timeline}}
+  template:
+    metadata: {labels: {app: feed-timeline}}
+    spec:
+      terminationGracePeriodSeconds: 60
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels: {app: feed-timeline}
+      containers:
+      - name: feed-timeline
+        image: feed-timeline:dev
+        ports: [{name: http, containerPort: 8086}]
+        envFrom:
+        - configMapRef: {name: platform-config}
+        - secretRef: {name: feed-timeline-secrets}
+        env:
+        - {name: CONTENT_SERVICE_URL, value: http://content-post:8083}
+        - {name: IDENTITY_PROFILE_URL, value: http://identity-profile:8081}
+        - {name: FEED_RANKING_URL, value: http://feed-ranking:8087}
+        - {name: FEED_HIGH_FOLLOWER_THRESHOLD, value: "10000"}
+        resources:
+          requests: {cpu: 250m, memory: 512Mi}
+          limits: {cpu: "1", memory: 1Gi}
+        startupProbe:
+          httpGet: {path: /actuator/health/liveness, port: http}
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet: {path: /actuator/health/readiness, port: http}
+          initialDelaySeconds: 20
+        livenessProbe:
+          httpGet: {path: /actuator/health/liveness, port: http}
+          initialDelaySeconds: 35
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: ["ALL"]}
+        volumeMounts:
+        - {name: tmp, mountPath: /tmp}
+      volumes:
+      - name: tmp
+        emptyDir: {sizeLimit: 64Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: feed-timeline
+  namespace: india-social
+  annotations:
+    alb.ingress.kubernetes.io/healthcheck-path: /actuator/health/readiness
+spec:
+  selector: {app: feed-timeline}
+  ports: [{name: http, port: 8086, targetPort: http}]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: feed-timeline
+  namespace: india-social
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: feed-timeline}
+  minReplicas: 2
+  maxReplicas: 20
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target: {type: Utilization, averageUtilization: 70}

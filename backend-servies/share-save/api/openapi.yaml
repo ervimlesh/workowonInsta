@@ -1,0 +1,191 @@
+openapi: 3.0.3
+info:
+  title: Share / Save API
+  version: 1.0.0
+  description: Saved posts, private collections, internal share references, and expiring share links.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /share-save/capabilities:
+    get:
+      security: []
+      responses:
+        '200': { description: Service capabilities }
+  /posts/{postId}/save:
+    parameters:
+      - $ref: '#/components/parameters/PostId'
+    put:
+      summary: Save a visible published post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                collectionId: { type: string, format: uuid, nullable: true }
+      responses:
+        '200': { description: Saved post }
+        '404': { description: Post or owned collection is unavailable }
+    delete:
+      summary: Unsave a post
+      responses:
+        '204': { description: Removed if present }
+  /posts/{postId}/collection:
+    put:
+      summary: Move an already saved post into or out of a private collection
+      parameters:
+        - $ref: '#/components/parameters/PostId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                collectionId: { type: string, format: uuid, nullable: true }
+      responses:
+        '200': { description: Updated saved post }
+        '404': { description: Saved post or owned collection is unavailable }
+  /users/me/saved:
+    get:
+      summary: List the caller's saved posts
+      parameters:
+        - in: query
+          name: collectionId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 50, maximum: 100 }
+        - in: query
+          name: offset
+          schema: { type: integer, default: 0, minimum: 0 }
+      responses:
+        '200': { description: Saved posts still visible to the caller }
+  /collections:
+    get:
+      summary: List private collections belonging to caller
+      responses:
+        '200': { description: Private collections }
+    post:
+      summary: Create a private collection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 120 }
+      responses:
+        '201': { description: Private collection created }
+  /collections/{collectionId}:
+    parameters:
+      - in: path
+        name: collectionId
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      summary: Rename a private collection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 120 }
+      responses:
+        '200': { description: Collection renamed }
+        '404': { description: Collection not found }
+    delete:
+      summary: Delete a collection and return its posts to the uncategorized list
+      responses:
+        '204': { description: Collection deleted }
+  /collections/{collectionId}/items/{postId}:
+    parameters:
+      - in: path
+        name: collectionId
+        required: true
+        schema: { type: string, format: uuid }
+      - $ref: '#/components/parameters/PostId'
+    put:
+      summary: Add an already-saved post to a private collection
+      responses:
+        '204': { description: Membership added; repeated requests are idempotent }
+        '404': { description: Collection or saved post not found }
+    delete:
+      summary: Remove a post from a private collection without unsaving it
+      responses:
+        '204': { description: Membership removed }
+        '404': { description: Membership not found }
+  /shares:
+    post:
+      summary: Create an internal share reference
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [postId, channel]
+              properties:
+                postId: { type: string, format: uuid }
+                channel: { type: string, pattern: '^[A-Za-z0-9_-]{1,32}$' }
+                recipientId: { type: string, format: uuid, nullable: true }
+      responses:
+        '201': { description: Share reference recorded }
+        '404': { description: Post is not visible }
+  /share-save/links:
+    post:
+      summary: Create a random expiring share link (secret returned once)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [postId]
+              properties:
+                postId: { type: string, format: uuid }
+                expiresInSeconds: { type: integer, minimum: 300 }
+      responses:
+        '201': { description: Link created; database stores only the token hash }
+        '400': { description: Lifetime exceeds configured maximum or is too short }
+  /share-save/links/token/{token}:
+    get:
+      summary: Resolve an unexpired, unrevoked link after checking source visibility
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema: { type: string, minLength: 20, maxLength: 100 }
+      responses:
+        '200': { description: Visible post reference }
+        '404': { description: Invalid, expired, revoked, or invisible link }
+  /share-save/links/{linkId}:
+    delete:
+      summary: Revoke an owned share link
+      parameters:
+        - in: path
+          name: linkId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Link revoked }
+        '404': { description: Link not found }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    PostId:
+      in: path
+      name: postId
+      required: true
+      schema: { type: string, format: uuid }

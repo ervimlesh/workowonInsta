@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Short video lifecycle event",
+  "type": "object",
+  "required": ["eventId", "aggregateId", "eventType", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "aggregateId": { "type": "string", "format": "uuid" },
+    "eventType": { "type": "string", "enum": ["ShortVideoPublished", "ShortVideoViewed", "ShortVideoDeleted"] },
+    "payload": { "type": "object" }
+  },
+  "additionalProperties": false
+}

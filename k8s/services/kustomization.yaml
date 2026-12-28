@@ -1,0 +1,25 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: india-social
+resources:
+  - api-gateway/deployment.yaml
+  - comment/deployment.yaml
+  - community-local-hub/deployment.yaml
+  - content-post/deployment.yaml
+  - direct-messaging/deployment.yaml
+  - feed-ranking/deployment.yaml
+  - feed-timeline/deployment.yaml
+  - hashtag-topic/deployment.yaml
+  - identity-profile/deployment.yaml
+  - like-reaction/deployment.yaml
+  - media-processing/deployment.yaml
+  - media-upload/deployment.yaml
+  - notification/deployment.yaml
+  - realtime-gateway/deployment.yaml
+  - reels-short-video/deployment.yaml
+  - search-discovery/deployment.yaml
+  - share-save/deployment.yaml
+  - social-graph/deployment.yaml
+  - stories/deployment.yaml
+  - trust-safety/deployment.yaml
+  - web/deployment.yaml

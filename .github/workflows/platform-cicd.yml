@@ -1,0 +1,183 @@
+name: Platform CI and CD
+
+on:
+  push:
+    branches: [main, dev, prod]
+  pull_request:
+    branches: [main, dev, prod]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: '21'
+  NODE_VERSION: '22'
+
+jobs:
+  verify-backends:
+    name: Verify ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { service: api-gateway, source: api-gateway }
+          - { service: comment, source: comment }
+          - { service: community-local-hub, source: community-local-hub }
+          - { service: content-post, source: content-post }
+          - { service: direct-messaging, source: direct-messaging }
+          - { service: feed-ranking, source: feed-ranking }
+          - { service: feed-timeline, source: feed-timeline }
+          - { service: hashtag-topic, source: hashtag-topic }
+          - { service: identity-profile, source: user-profile }
+          - { service: like-reaction, source: like-reaction }
+          - { service: media-processing, source: media-processing }
+          - { service: media-upload, source: media-upload }
+          - { service: notification, source: notification }
+          - { service: realtime-gateway, source: realtime-gateway }
+          - { service: reels-short-video, source: reels-short-video }
+          - { service: search-discovery, source: search-discovery }
+          - { service: share-save, source: share-save }
+          - { service: social-graph, source: social-graph }
+          - { service: stories, source: stories }
+          - { service: trust-safety, source: trust-safety }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+          cache-dependency-path: backend-servies/${{ matrix.source }}/pom.xml
+      - name: Test and package
+        working-directory: backend-servies/${{ matrix.source }}
+        run: mvn -B -ntp clean verify
+
+  verify-web:
+    name: Verify web application
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web-services/web/package-lock.json
+      - working-directory: web-services/web
+        run: npm ci
+      - working-directory: web-services/web
+        run: npm run lint
+      - working-directory: web-services/web
+        run: npm run build
+
+  build-and-deploy:
+    name: Publish images and deploy ${{ github.ref_name }}
+    if: github.event_name != 'pull_request' && github.ref_name != 'main'
+    needs: [verify-backends, verify-web]
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ github.ref_name == 'prod' && 'production' || 'development' }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate deployment configuration
+        env:
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          ECR_REPOSITORY_PREFIX: ${{ vars.ECR_REPOSITORY_PREFIX }}
+          EKS_CLUSTER_NAME: ${{ vars.EKS_CLUSTER_NAME }}
+          SOCIAL_DOMAIN: ${{ vars.SOCIAL_DOMAIN }}
+          ACM_CERTIFICATE_ARN: ${{ vars.ACM_CERTIFICATE_ARN }}
+        run: |
+          set -euo pipefail
+          for name in AWS_ROLE_ARN AWS_REGION ECR_REPOSITORY_PREFIX EKS_CLUSTER_NAME SOCIAL_DOMAIN ACM_CERTIFICATE_ARN; do
+            if [[ -z "${!name}" ]]; then echo "Missing GitHub environment variable: $name" >&2; exit 1; fi
+          done
+          [[ "$SOCIAL_DOMAIN" != *REPLACE_WITH_* ]]
+          [[ "$ACM_CERTIFICATE_ARN" == arn:aws:acm:* ]]
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Login to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build and push all backend images
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          PREFIX: ${{ vars.ECR_REPOSITORY_PREFIX }}
+          IMAGE_TAG: ${{ github.ref_name }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          while IFS=' ' read -r image source; do
+            docker buildx build --push \
+              --tag "$REGISTRY/$PREFIX-$image:$IMAGE_TAG" \
+              "backend-servies/$source"
+          done <<'SERVICES'
+          api-gateway api-gateway
+          comment comment
+          community-local-hub community-local-hub
+          content-post content-post
+          direct-messaging direct-messaging
+          feed-ranking feed-ranking
+          feed-timeline feed-timeline
+          hashtag-topic hashtag-topic
+          identity-profile user-profile
+          like-reaction like-reaction
+          media-processing media-processing
+          media-upload media-upload
+          notification notification
+          realtime-gateway realtime-gateway
+          reels-short-video reels-short-video
+          search-discovery search-discovery
+          share-save share-save
+          social-graph social-graph
+          stories stories
+          trust-safety trust-safety
+          SERVICES
+      - name: Build and push web image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          PREFIX: ${{ vars.ECR_REPOSITORY_PREFIX }}
+          IMAGE_TAG: ${{ github.ref_name }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+        run: docker buildx build --push --tag "$REGISTRY/$PREFIX-web:$IMAGE_TAG" web-services/web
+      - name: Configure Kubernetes access
+        uses: azure/setup-kubectl@v4
+      - name: Update kubeconfig
+        run: aws eks update-kubeconfig --name '${{ vars.EKS_CLUSTER_NAME }}' --region '${{ vars.AWS_REGION }}'
+      - name: Render image refs and environment configuration
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          PREFIX: ${{ vars.ECR_REPOSITORY_PREFIX }}
+          IMAGE_TAG: ${{ github.ref_name }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          SOCIAL_DOMAIN: ${{ vars.SOCIAL_DOMAIN }}
+          ACM_CERTIFICATE_ARN: ${{ vars.ACM_CERTIFICATE_ARN }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+        run: |
+          set -euo pipefail
+          for image in api-gateway comment community-local-hub content-post direct-messaging feed-ranking feed-timeline hashtag-topic identity-profile like-reaction media-processing media-upload notification realtime-gateway reels-short-video search-discovery share-save social-graph stories trust-safety web; do
+            sed -i "s|image: $image:dev|image: $REGISTRY/$PREFIX-$image:$IMAGE_TAG|" "k8s/services/$image/deployment.yaml"
+          done
+          sed -i "s|REPLACE_WITH_ACM_CERTIFICATE_ARN|$ACM_CERTIFICATE_ARN|g" k8s/base/ingress.yaml
+          sed -i "s|REPLACE_WITH_AWS_REGION|$AWS_REGION|g" k8s/infra/secrets/cluster-secret-store.yaml
+          sed -i "s|REPLACE_WITH_DEV_DOMAIN|$SOCIAL_DOMAIN|g" k8s/overlays/dev/kustomization.yaml
+          sed -i "s|REPLACE_WITH_PROD_DOMAIN|$SOCIAL_DOMAIN|g" k8s/overlays/prod/kustomization.yaml
+      - name: Deploy selected overlay
+        env:
+          OVERLAY: ${{ github.ref_name == 'prod' && 'prod' || 'dev' }}
+          NAMESPACE: ${{ github.ref_name == 'prod' && 'india-social-prod' || 'india-social-dev' }}
+        run: |
+          set -euo pipefail
+          kubectl apply -k "k8s/overlays/$OVERLAY"
+          kubectl wait externalsecret --all --namespace "$NAMESPACE" --for=condition=Ready --timeout=5m
+          kubectl rollout status deployment --all --namespace "$NAMESPACE" --timeout=20m
+          kubectl get deployments,hpa,ingress --namespace "$NAMESPACE"

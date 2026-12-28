@@ -1,0 +1,39 @@
+replicaCount: 2
+image:
+  repository: india-social/search-discovery
+  tag: latest
+  pullPolicy: IfNotPresent
+service:
+  type: ClusterIP
+  port: 8092
+opensearch:
+  url: http://opensearch:9200
+  indexVersion: 1
+  auth:
+    enabled: false
+    secretName: search-discovery-secrets
+    usernameKey: opensearch-username
+    passwordKey: opensearch-password
+kafka:
+  bootstrapServers: kafka:9092
+  consumerGroup: search-discovery-indexer-v1
+  topics: identity.events,content.events,hashtag.events,community.events,social.events,trust-safety.events
+jwt:
+  issuer: india-first-social
+  secretName: search-discovery-secrets
+  secretKey: jwt-secret
+services:
+  identityProfileUrl: http://identity-profile:8081
+  contentUrl: http://content-post:8083
+  socialGraphUrl: http://social-graph:8082
+search:
+  maxPageSize: 50
+  maxQueryLength: 128
+webOrigin: https://app.example.com
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi

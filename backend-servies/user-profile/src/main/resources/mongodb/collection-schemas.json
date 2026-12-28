@@ -1,0 +1,124 @@
+{
+  "users": {
+    "bsonType": "object",
+    "required": [
+      "handle",
+      "emailNormalized",
+      "passwordHash",
+      "status",
+      "createdAt"
+    ],
+    "properties": {
+      "handle": {
+        "bsonType": "string",
+        "minLength": 3,
+        "maxLength": 30
+      },
+      "emailNormalized": {
+        "bsonType": "string"
+      },
+      "phoneE164": {
+        "bsonType": "string"
+      },
+      "passwordHash": {
+        "bsonType": "string"
+      },
+      "role": {
+        "enum": [
+          "USER",
+          "ADMIN",
+          "SUPERADMIN"
+        ]
+      },
+      "displayName": {
+        "bsonType": "string",
+        "maxLength": 80
+      },
+      "bio": {
+        "bsonType": "string",
+        "maxLength": 500
+      },
+      "avatarMediaId": {
+        "bsonType": [
+          "objectId",
+          "null"
+        ]
+      },
+      "status": {
+        "enum": [
+          "PENDING",
+          "ACTIVE",
+          "SUSPENDED",
+          "DELETED"
+        ]
+      },
+      "visibility": {
+        "enum": [
+          "PUBLIC",
+          "PRIVATE"
+        ]
+      },
+      "createdAt": {
+        "bsonType": "date"
+      },
+      "updatedAt": {
+        "bsonType": "date"
+      },
+      "version": {
+        "bsonType": "long"
+      }
+    }
+  },
+  "user_settings": {
+    "bsonType": "object",
+    "required": [
+      "userId",
+      "privacy",
+      "notifications",
+      "updatedAt"
+    ],
+    "properties": {
+      "userId": {
+        "bsonType": "objectId"
+      },
+      "privacy": {
+        "bsonType": "object"
+      },
+      "notifications": {
+        "bsonType": "object"
+      },
+      "locale": {
+        "bsonType": "string"
+      },
+      "regionCode": {
+        "bsonType": "string"
+      },
+      "updatedAt": {
+        "bsonType": "date"
+      }
+    }
+  },
+  "oauth_accounts": {
+    "bsonType": "object",
+    "required": [
+      "userId",
+      "provider",
+      "providerSubject",
+      "createdAt"
+    ],
+    "properties": {
+      "userId": {
+        "bsonType": "objectId"
+      },
+      "provider": {
+        "bsonType": "string"
+      },
+      "providerSubject": {
+        "bsonType": "string"
+      },
+      "createdAt": {
+        "bsonType": "date"
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.india-social.local/engagement/comment-event.schema.json",
+  "title": "Comment engagement event",
+  "type": "object",
+  "required": ["eventId", "aggregateId", "eventType", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "aggregateId": { "type": "string", "format": "uuid" },
+    "eventType": {
+      "type": "string",
+      "enum": ["CommentCreated", "CommentUpdated", "CommentDeleted", "CommentReported", "CommentModerated"]
+    },
+    "payload": {
+      "type": "object",
+      "required": ["commentId"],
+      "properties": {
+        "commentId": { "type": "string", "format": "uuid" },
+        "postId": { "type": "string", "format": "uuid" },
+        "authorId": { "type": "string" },
+        "parentCommentId": { "type": ["string", "null"], "format": "uuid" },
+        "body": { "type": ["string", "null"] },
+        "status": { "type": "string" },
+        "mentions": { "type": "array", "items": { "type": "string" } },
+        "reporterId": { "type": "string" },
+        "reason": { "type": "string" },
+        "details": { "type": ["string", "null"] }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Media upload event",
+  "oneOf": [
+    { "$ref": "#/$defs/mediaUploadInitiated" },
+    { "$ref": "#/$defs/mediaUploadCompleted" },
+    { "$ref": "#/$defs/mediaRejected" }
+  ],
+  "$defs": {
+    "envelope": {
+      "type": "object",
+      "required": ["eventId", "aggregateId", "eventType", "payload"],
+      "properties": {
+        "eventId": { "type": "string", "format": "uuid" },
+        "aggregateId": { "type": "string", "format": "uuid" },
+        "eventType": { "type": "string" },
+        "payload": { "type": "object" }
+      }
+    },
+    "mediaUploadInitiated": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "properties": {
+            "eventType": { "const": "MediaUploadInitiated" },
+            "payload": {
+              "type": "object",
+              "required": ["uploadId", "mediaId", "ownerId", "s3Bucket", "s3ObjectKey", "mimeType", "expectedSize", "checksumSha256", "uploadMode", "expiresAt"],
+              "properties": {
+                "uploadId": { "type": "string", "format": "uuid" },
+                "mediaId": { "type": "string", "format": "uuid" },
+                "ownerId": { "type": "string", "format": "uuid" },
+                "s3Bucket": { "type": "string" },
+                "s3ObjectKey": { "type": "string" },
+                "mimeType": { "type": "string" },
+                "expectedSize": { "type": "integer" },
+                "checksumSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+                "uploadMode": { "type": "string", "enum": ["SIMPLE", "MULTIPART"] },
+                "expiresAt": { "type": "string", "format": "date-time" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "mediaUploadCompleted": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "properties": {
+            "eventType": { "const": "MediaUploadCompleted" },
+            "payload": {
+              "type": "object",
+              "required": ["uploadId", "mediaId", "ownerId", "s3Bucket", "s3ObjectKey", "mimeType", "sizeBytes", "checksumSha256", "scanStatus", "lifecycleStatus"],
+              "properties": {
+                "uploadId": { "type": "string", "format": "uuid" },
+                "mediaId": { "type": "string", "format": "uuid" },
+                "ownerId": { "type": "string", "format": "uuid" },
+                "s3Bucket": { "type": "string" },
+                "s3ObjectKey": { "type": "string" },
+                "mimeType": { "type": "string" },
+                "sizeBytes": { "type": "integer" },
+                "checksumSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+                "scanStatus": { "const": "PENDING" },
+                "lifecycleStatus": { "const": "QUARANTINED" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "mediaRejected": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "properties": {
+            "eventType": { "const": "MediaRejected" },
+            "payload": {
+              "type": "object",
+              "required": ["mediaId", "reason"],
+              "properties": {
+                "uploadId": { "type": "string", "format": "uuid" },
+                "mediaId": { "type": "string", "format": "uuid" },
+                "reason": { "type": "string" }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

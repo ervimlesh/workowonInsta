@@ -1,0 +1,67 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: india-social-dev
+resources:
+  - ../../base
+  - ../../services
+  - ../../infra/secrets/dev/external-secrets.yaml
+replicas:
+  - {name: api-gateway, count: 1}
+  - {name: comment, count: 1}
+  - {name: community-local-hub, count: 1}
+  - {name: content-post, count: 1}
+  - {name: direct-messaging, count: 1}
+  - {name: feed-ranking, count: 1}
+  - {name: feed-timeline, count: 1}
+  - {name: hashtag-topic, count: 1}
+  - {name: identity-profile, count: 1}
+  - {name: like-reaction, count: 1}
+  - {name: media-processing, count: 1}
+  - {name: media-upload, count: 1}
+  - {name: notification, count: 1}
+  - {name: realtime-gateway, count: 1}
+  - {name: reels-short-video, count: 1}
+  - {name: search-discovery, count: 1}
+  - {name: share-save, count: 1}
+  - {name: social-graph, count: 1}
+  - {name: stories, count: 1}
+  - {name: trust-safety, count: 1}
+  - {name: web, count: 1}
+patches:
+  - target:
+      group: autoscaling
+      version: v2
+      kind: HorizontalPodAutoscaler
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 1
+      - op: replace
+        path: /spec/maxReplicas
+        value: 8
+  - target:
+      group: networking.k8s.io
+      version: v1
+      kind: Ingress
+      name: social-ingress
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: REPLACE_WITH_DEV_DOMAIN
+      - op: add
+        path: /metadata/annotations/alb.ingress.kubernetes.io~1group.name
+        value: india-social-dev
+      - op: add
+        path: /metadata/annotations/external-dns.kubernetes.io~1hostname
+        value: REPLACE_WITH_DEV_DOMAIN
+  - target:
+      version: v1
+      kind: ConfigMap
+      name: platform-config
+    patch: |-
+      - op: replace
+        path: /data/WEB_ORIGIN
+        value: https://REPLACE_WITH_DEV_DOMAIN
+      - op: replace
+        path: /data/PUBLIC_BASE_URL
+        value: https://REPLACE_WITH_DEV_DOMAIN

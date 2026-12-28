@@ -1,0 +1,339 @@
+openapi: 3.1.0
+info:
+  title: Search & Discovery API
+  version: 1.0.0
+  description: Safety-filtered people, post, autocomplete, and creator search.
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/search/people:
+    get:
+      operationId: searchPeople
+      parameters:
+        - $ref: "#/components/parameters/query"
+        - $ref: "#/components/parameters/language"
+        - $ref: "#/components/parameters/localityCode"
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/limit"
+      responses:
+        "200":
+          description: Public, searchable people visible to the caller.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PeoplePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/DependencyUnavailable"
+  /api/v1/search/posts:
+    get:
+      operationId: searchPosts
+      parameters:
+        - $ref: "#/components/parameters/query"
+        - $ref: "#/components/parameters/language"
+        - $ref: "#/components/parameters/localityCode"
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/limit"
+      responses:
+        "200":
+          description: Public, approved posts visible to the caller.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostsPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/DependencyUnavailable"
+  /api/v1/search/suggest:
+    get:
+      operationId: suggestSearch
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 256
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: Mixed people, post, topic, and community suggestions.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Suggestion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/discovery/creators:
+    get:
+      operationId: discoverCreators
+      parameters:
+        - $ref: "#/components/parameters/language"
+        - $ref: "#/components/parameters/localityCode"
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/limit"
+      responses:
+        "200":
+          description: Public, searchable creators ranked by follower count and relevance.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatorsPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/DependencyUnavailable"
+  /internal/v1/search/indices:
+    get:
+      operationId: getIndexVersions
+      description: Administrator-only index and alias status.
+      responses:
+        "200":
+          description: Current index versions.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IndexVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: The caller is not an administrator.
+  /internal/v1/search/reindex/{alias}:
+    post:
+      operationId: rebuildSearchIndex
+      description: Administrator-only versioned reindex. The alias changes only after a successful reindex.
+      parameters:
+        - name: alias
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [people, posts, topics, communities]
+      responses:
+        "200":
+          description: New backing index is active.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndexVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: The caller is not an administrator.
+        "503":
+          $ref: "#/components/responses/DependencyUnavailable"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    query:
+      name: q
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 2
+        maxLength: 256
+    language:
+      name: language
+      in: query
+      required: false
+      schema:
+        type: string
+        pattern: "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$"
+    localityCode:
+      name: localityCode
+      in: query
+      required: false
+      description: A coarse regional code; ranking boost requires caller consent.
+      schema:
+        type: string
+        pattern: "^[A-Za-z0-9_-]{2,16}$"
+    page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 10000
+        default: 0
+    limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+  schemas:
+    PeoplePage:
+      allOf:
+        - $ref: "#/components/schemas/PageBase"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Person"
+    PostsPage:
+      allOf:
+        - $ref: "#/components/schemas/PageBase"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Post"
+    CreatorsPage:
+      allOf:
+        - $ref: "#/components/schemas/PageBase"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Creator"
+    PageBase:
+      type: object
+      required: [items, page, limit, resultCount]
+      properties:
+        items:
+          type: array
+        page:
+          type: integer
+        limit:
+          type: integer
+        resultCount:
+          type: integer
+          minimum: 0
+    Person:
+      type: object
+      required: [userId, handle, displayName]
+      properties:
+        userId:
+          type: string
+        handle:
+          type: string
+        displayName:
+          type: string
+    Creator:
+      allOf:
+        - $ref: "#/components/schemas/Person"
+        - type: object
+          required: [followerCount]
+          properties:
+            followerCount:
+              type: integer
+              format: int64
+              minimum: 0
+    Post:
+      type: object
+      required: [postId, authorId, caption, visibility, publishedAt, hashtags, media]
+      properties:
+        postId:
+          type: string
+        authorId:
+          type: string
+        caption:
+          type: string
+        visibility:
+          type: string
+          enum: [PUBLIC]
+        publishedAt:
+          type: string
+          format: date-time
+        hashtags:
+          type: array
+          items:
+            type: string
+        media:
+          type: array
+          items:
+            type: object
+            required: [mediaId, sortOrder]
+            properties:
+              mediaId:
+                type: string
+              sortOrder:
+                type: integer
+              altText:
+                type: [string, "null"]
+    Suggestion:
+      type: object
+      required: [type, id, title]
+      properties:
+        type:
+          type: string
+          enum: [person, post, topic, community]
+        id:
+          type: string
+        title:
+          type: string
+        subtitle:
+          type: [string, "null"]
+    IndexVersion:
+      type: object
+      required: [alias, currentIndex, backingIndex, version]
+      properties:
+        alias:
+          type: string
+        currentIndex:
+          type: string
+        backingIndex:
+          type: string
+        version:
+          type: integer
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+  responses:
+    BadRequest:
+      description: Invalid query, page, limit, or index alias.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthorized:
+      description: Missing or invalid user JWT.
+    DependencyUnavailable:
+      description: OpenSearch or a canonical service is unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

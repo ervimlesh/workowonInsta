@@ -1,0 +1,29 @@
+replicaCount: 2
+image:
+  repository: india-social/comment
+  tag: latest
+  pullPolicy: IfNotPresent
+service:
+  type: ClusterIP
+  port: 8089
+database:
+  url: jdbc:mysql://mysql:3306/comment_db?serverTimezone=UTC
+  secretName: comment-secrets
+kafka:
+  bootstrapServers: kafka:9092
+jwt:
+  issuer: india-first-social
+  secretName: comment-secrets
+  secretKey: jwt-secret
+webOrigin: https://app.example.com
+contentServiceUrl: http://content-post:8083
+socialGraphUrl: http://social-graph:8082
+trustSafetyUrl: http://trust-safety:8085
+engagementEventsTopic: engagement.events
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi

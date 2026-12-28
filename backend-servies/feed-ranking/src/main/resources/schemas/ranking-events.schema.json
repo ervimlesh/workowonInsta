@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Feed ranking event",
+  "oneOf": [
+    { "$ref": "#/$defs/feedImpression" },
+    { "$ref": "#/$defs/reactionCreated" },
+    { "$ref": "#/$defs/reactionRemoved" },
+    { "$ref": "#/$defs/postPublished" },
+    { "$ref": "#/$defs/userPreferenceUpdated" },
+    { "$ref": "#/$defs/rankingDecisionLogged" }
+  ],
+  "$defs": {
+    "envelope": {
+      "type": "object",
+      "required": ["eventId", "aggregateId", "eventType", "payload"],
+      "properties": {
+        "eventId": { "type": "string", "format": "uuid" },
+        "aggregateId": { "type": "string" },
+        "eventType": { "type": "string" },
+        "payload": { "type": "object" }
+      }
+    },
+    "feedImpression": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "properties": {
+            "eventType": { "const": "FeedImpression" },
+            "payload": {
+              "type": "object",
+              "required": ["userId", "postIds", "observedAt"],
+              "properties": {
+                "userId": { "type": "string" },
+                "postIds": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+                "observedAt": { "type": "string", "format": "date-time" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "reactionCreated": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "properties": {
+            "eventType": { "const": "ReactionCreated" },
+            "payload": {
+              "type": "object",
+              "required": ["userId", "postId", "reactionType"],
+              "properties": {
+                "userId": { "type": "string" },
+                "postId": { "type": "string", "format": "uuid" },
+                "reactionType": { "type": "string", "enum": ["LIKE", "SAVE", "SHARE", "HIDE", "REPORT"] },
+                "eventAt": { "type": "string", "format": "date-time" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "reactionRemoved": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "properties": {
+            "eventType": { "const": "ReactionRemoved" },
+            "payload": {
+              "type": "object",
+              "required": ["userId", "postId", "reactionType"],
+              "properties": {
+                "userId": { "type": "string" },
+                "postId": { "type": "string", "format": "uuid" },
+                "reactionType": { "type": "string", "enum": ["LIKE", "SAVE", "SHARE", "HIDE", "REPORT"] },
+                "eventAt": { "type": "string", "format": "date-time" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "postPublished": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "properties": {
+            "eventType": { "const": "PostPublished" },
+            "payload": {
+              "type": "object",
+              "required": ["id", "authorId", "publishedAt"],
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "authorId": { "type": "string" },
+                "publishedAt": { "type": "string", "format": "date-time" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "userPreferenceUpdated": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "properties": {
+            "eventType": { "const": "UserPreferenceUpdated" },
+            "payload": {
+              "type": "object",
+              "required": ["userId"],
+              "properties": {
+                "userId": { "type": "string" },
+                "preferences": {
+                  "type": "object",
+                  "properties": {
+                    "languages": { "type": "array", "items": { "type": "string", "maxLength": 32 } },
+                    "topics": { "type": "array", "items": { "type": "string", "maxLength": 64 } },
+                    "coarseLocalityOptIn": { "type": "boolean" },
+                    "localityCode": { "type": "string", "maxLength": 16 }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "rankingDecisionLogged": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "properties": {
+            "eventType": { "const": "RankingDecisionLogged" },
+            "payload": {
+              "type": "object",
+              "required": ["userId", "policyName", "policyVersion", "decisions"],
+              "properties": {
+                "userId": { "type": "string" },
+                "policyName": { "type": "string" },
+                "policyVersion": { "type": "integer" },
+                "decisions": { "type": "array", "items": { "type": "object" } }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

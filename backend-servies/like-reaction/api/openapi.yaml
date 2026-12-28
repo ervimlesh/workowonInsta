@@ -1,0 +1,173 @@
+openapi: 3.1.0
+info:
+  title: Like / Reaction Service
+  version: 1.0.0
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/posts/{postId}/reaction:
+    put:
+      summary: Create or replace the caller's reaction
+      parameters:
+        - $ref: "#/components/parameters/PostId"
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetReaction"
+      responses:
+        "200":
+          description: Reaction saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reaction"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: Idempotency key reused with a different command
+        "429":
+          description: Mutation rate limit exceeded
+    delete:
+      summary: Remove the caller's reaction
+      parameters:
+        - $ref: "#/components/parameters/PostId"
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+      responses:
+        "204":
+          description: Reaction removed or already absent
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          description: Mutation rate limit exceeded
+  /api/v1/posts/{postId}/reactions/summary:
+    get:
+      summary: Get reaction counters for a visible post
+      parameters:
+        - $ref: "#/components/parameters/PostId"
+      responses:
+        "200":
+          description: Reaction counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReactionSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/posts/{postId}/reactions/me:
+    get:
+      summary: Get the caller's reaction
+      parameters:
+        - $ref: "#/components/parameters/PostId"
+      responses:
+        "200":
+          description: Caller reaction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reaction"
+        "204":
+          description: No reaction exists
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/reactions/types:
+    get:
+      summary: List active reaction types
+      security: []
+      responses:
+        "200":
+          description: Active catalogue
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReactionType"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    PostId:
+      name: postId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    BadRequest:
+      description: Invalid request
+    Unauthorized:
+      description: Missing or invalid bearer token
+  schemas:
+    SetReaction:
+      type: object
+      required: [reactionType]
+      properties:
+        reactionType:
+          type: string
+          enum: [LIKE, LOVE, HAHA, WOW, SAD, ANGRY]
+    Reaction:
+      type: object
+      required: [postId, userId, reactionType, createdAt, updatedAt]
+      properties:
+        postId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+        reactionType:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ReactionSummary:
+      type: object
+      required: [postId, likeCount, otherCount, countsByType]
+      properties:
+        postId:
+          type: string
+          format: uuid
+        likeCount:
+          type: integer
+          format: int64
+        otherCount:
+          type: integer
+          format: int64
+        countsByType:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+    ReactionType:
+      type: object
+      required: [reactionType, displayName]
+      properties:
+        reactionType:
+          type: string
+        displayName:
+          type: string

@@ -1,0 +1,117 @@
+openapi: 3.1.0
+info:
+  title: Reels / Short Video Service
+  version: 1.0.0
+servers:
+  - url: /
+paths:
+  /api/v1/videos:
+    post:
+      summary: Create a short video draft
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema: { type: string, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mediaId, caption, durationMs, visibility]
+              properties:
+                mediaId: { type: string, format: uuid }
+                caption: { type: string, maxLength: 2200 }
+                soundId: { type: [string, 'null'], format: uuid }
+                durationMs: { type: integer, minimum: 1, maximum: 180000 }
+                visibility: { type: string, enum: [PUBLIC, PRIVATE] }
+      responses:
+        '201': { description: Created draft }
+        '422': { description: Media or sound validation failed }
+  /api/v1/videos/{videoId}:
+    get:
+      summary: Get playable video metadata
+      parameters:
+        - $ref: '#/components/parameters/videoId'
+      responses:
+        '200': { description: Playback metadata }
+        '404': { description: Video is missing or not visible }
+  /api/v1/videos/{videoId}/publish:
+    post:
+      summary: Validate and publish a draft
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/videoId' }]
+      responses:
+        '200': { description: Published video }
+        '409': { description: Processing is incomplete or lifecycle conflict }
+        '422': { description: Media, rights, or moderation check failed }
+  /api/v1/videos/feed:
+    get:
+      summary: List public playable videos
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200': { description: Public feed page }
+  /api/v1/videos/{videoId}/views:
+    post:
+      summary: Record a deduplicated video view
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/videoId'
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sessionId, watchMs]
+              properties:
+                sessionId: { type: string, format: uuid }
+                watchMs: { type: integer, minimum: 0 }
+                completed: { type: boolean, default: false }
+      responses:
+        '200': { description: Accepted, duplicate, or too short view outcome }
+        '429': { description: Session view rate limit exceeded }
+  /api/v1/video-sounds:
+    get:
+      summary: List cleared sounds
+      responses: { '200': { description: Cleared sounds } }
+    post:
+      summary: Register a sound for rights review
+      security: [{ bearerAuth: [] }]
+      responses: { '201': { description: Sound registered with PENDING rights } }
+  /api/v1/video-sounds/{soundId}/rights:
+    patch:
+      summary: Update sound rights status
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: soundId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Updated rights status }
+        '403': { description: Administrator role required }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    videoId:
+      in: path
+      name: videoId
+      required: true
+      schema: { type: string, format: uuid }

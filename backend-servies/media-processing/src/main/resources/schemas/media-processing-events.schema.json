@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Media processing event",
+  "oneOf": [
+    { "$ref": "#/$defs/processingStarted" },
+    { "$ref": "#/$defs/mediaReady" },
+    { "$ref": "#/$defs/mediaFailed" },
+    { "$ref": "#/$defs/mediaScanResult" }
+  ],
+  "$defs": {
+    "envelope": {
+      "type": "object",
+      "required": ["eventId", "aggregateId", "eventType", "payload"],
+      "properties": {
+        "eventId": { "type": "string", "format": "uuid" },
+        "aggregateId": { "type": "string", "format": "uuid" },
+        "eventType": { "type": "string" },
+        "payload": { "type": "object" }
+      }
+    },
+    "processingStarted": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "properties": {
+            "eventType": { "const": "MediaProcessingStarted" },
+            "payload": {
+              "type": "object",
+              "required": ["jobId", "mediaId", "jobType", "attempt"],
+              "properties": {
+                "jobId": { "type": "string", "format": "uuid" },
+                "mediaId": { "type": "string", "format": "uuid" },
+                "jobType": { "type": "string", "enum": ["IMAGE", "VIDEO"] },
+                "attempt": { "type": "integer", "minimum": 1 }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "mediaReady": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "properties": {
+            "eventType": { "const": "MediaReady" },
+            "payload": {
+              "type": "object",
+              "required": ["jobId", "mediaId", "s3Bucket", "variants", "metadata"],
+              "properties": {
+                "jobId": { "type": "string", "format": "uuid" },
+                "mediaId": { "type": "string", "format": "uuid" },
+                "s3Bucket": { "type": "string" },
+                "variants": { "type": "array", "items": { "type": "object" } },
+                "metadata": { "type": "object" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "mediaFailed": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        {
+          "properties": {
+            "eventType": { "const": "MediaFailed" },
+            "payload": {
+              "type": "object",
+              "required": ["jobId", "mediaId", "errorCode", "message"],
+              "properties": {
+                "jobId": { "type": "string", "format": "uuid" },
+                "mediaId": { "type": "string", "format": "uuid" },
+                "errorCode": { "type": "string", "maxLength": 80 },
+                "message": { "type": "string", "maxLength": 500 }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "mediaScanResult": {
+      "type": "object",
+      "required": ["mediaId", "scanStatus"],
+      "properties": {
+        "mediaId": { "type": "string", "format": "uuid" },
+        "scanStatus": { "type": "string", "enum": ["CLEAN", "REJECTED"] },
+        "reason": { "type": "string" }
+      }
+    }
+  }
+}
